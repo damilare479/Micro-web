@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Microbe Speller — Multiplayer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+
+<style>
+:root{
+  --bg:#04070f;--surface:#080f1e;--panel:#0d1628;--border:rgba(100,210,255,.12);
+  --accent:#00e5ff;--accent2:#7c3aed;--accent3:#10b981;--warn:#f59e0b;--err:#ef4444;
+  --text:#e2eaf7;--muted:#5a7090;--p1:#00e5ff;--p2:#f472b6;
+  --fh:'Syne',sans-serif;--fm:'DM Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--fh);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.bg-grid{position:fixed;inset:0;z-index:0;background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);background-size:40px 40px}
+.glow{position:fixed;z-index:0;border-radius:50%;filter:blur(130px);pointer-events:none}
+.glow1{width:700px;height:700px;background:rgba(0,229,255,.055);top:-250px;left:-200px}
+.glow2{width:600px;height:600px;background:rgba(124,58,237,.065);bottom:-200px;right:-150px}
+.shell{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:24px 16px 60px;min-height:100vh}
+
+/* ── HEADER ── */
+.header{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 30px rgba(0,229,255,.3)}
+.logo-text{font-size:1.15rem;font-weight:800;letter-spacing:-.5px}
+.logo-text span{color:var(--accent)}
+.hbadges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-family:var(--fm);font-size:.68rem;padding:5px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--border);color:var(--muted)}
+.badge.live{border-color:var(--accent3);color:var(--accent3)}
+.badge.btn{cursor:pointer}
+.badge.btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── SCREENS ── */
+.screen{width:100%;max-width:560px;animation:fadeIn .35s ease}
+.screen.hidden{display:none}
+
+/* ── LOBBY ── */
+.lobby-title{font-size:2.4rem;font-weight:800;margin-bottom:8px;text-align:center}
+.lobby-sub{color:var(--muted);font-size:.9rem;text-align:center;margin-bottom:36px}
+.lobby-cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:32px}
+.lcard{flex:1;min-width:200px;max-width:240px;padding:26px 20px;border-radius:22px;background:var(--surface);border:2px solid var(--border);cursor:pointer;transition:all .25s;text-align:center}
+.lcard:hover,.lcard.sel{border-color:var(--accent);background:rgba(0,229,255,.07);box-shadow:0 0 30px rgba(0,229,255,.15);transform:translateY(-3px)}
+.lcard .icon{font-size:2.8rem;margin-bottom:12px}
+.lcard .ltitle{font-weight:800;font-size:1.05rem;margin-bottom:6px}
+.lcard .ldesc{font-size:.75rem;color:var(--muted);line-height:1.5}
+
+.form-group{margin-bottom:18px}
+.form-label{font-family:var(--fm);font-size:.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:8px;display:block}
+.form-label.p1c{color:var(--p1)}.form-label.p2c{color:var(--p2)}
+.form-input{width:100%;padding:14px 16px;border-radius:14px;border:1.5px solid var(--border);background:var(--panel);color:var(--text);font-family:var(--fh);font-size:.95rem;font-weight:700;outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,255,.1)}
+.form-input.p2f:focus{border-color:var(--p2)}
+.form-input.mono{font-family:var(--fm);letter-spacing:4px;font-size:1.2rem;text-transform:uppercase;text-align:center}
+
+.big-btn{width:100%;padding:17px;border-radius:18px;font-size:1.05rem;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#000;border:none;cursor:pointer;transition:all .2s;box-shadow:0 0 40px rgba(0,229,255,.25);margin-bottom:12px}
+.big-btn:hover{transform:translateY(-2px);box-shadow:0 0 60px rgba(0,229,255,.4)}
+.big-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.sec-btn{width:100%;padding:14px;border-radius:16px;font-size:.9rem;font-weight:700;background:var(--panel);color:var(--muted);border:1px solid var(--border);cursor:pointer;transition:all .2s}
+.sec-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* room code display */
+.room-code-box{background:var(--panel);border:1.5px solid var(--accent);border-radius:16px;padding:20px;text-align:center;margin-bottom:20px}
+.rc-label{font-family:var(--fm);font-size:.68rem;text-transform:uppercase;letter-spacing:3px;color:var(--accent);margin-bottom:10px}
+.rc-code{font-family:var(--fm);font-size:2.8rem;font-weight:500;letter-spacing:10px;color:var(--text)}
+.rc-copy{font-size:.75rem;color:var(--muted);margin-top:8px;cursor:pointer;font-family:var(--fm)}
+.rc-copy:hover{color:var(--accent)}
+.waiting-dots::after{content:'';animation:dots 1.4s infinite}
+@keyframes dots{0%{content:''}33%{content:'.'}66%{content:'..'}100%{content:'...'}}
+
+.status-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-family:var(--fm);font-size:.78rem;margin-bottom:16px}
+.status-pill.connecting{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:var(--warn)}
+.status-pill.connected{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:var(--accent3)}
+.status-pill.error{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:var(--err)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.dot.pulse{animation:dotpulse 1s ease infinite}
+@keyframes dotpulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── GAME AREA ── */
+#gameArea{display:none;width:100%;flex-direction:column;align-items:center}
+
+/* Scoreboard */
+.scoreboard{width:100%;max-width:900px;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;margin-bottom:14px;align-items:center}
+.sb-card{background:var(--panel);border:2px solid var(--border);border-radius:18px;padding:16px 20px;transition:all .35s}
+.sb-card.active-p1{border-color:var(--p1);background:rgba(0,229,255,.05)}
+.sb-card.active-p2{border-color:var(--p2);background:rgba(244,114,182,.05)}
+.sb-card.you{position:relative}
+.sb-card.you::after{content:'YOU';position:absolute;top:8px;right:12px;font-family:var(--fm);font-size:.6rem;color:var(--accent3);letter-spacing:2px}
+.sb-name{font-family:var(--fm);font-size:.7rem;text-transform:uppercase;letter-spacing:2px;margin-bottom:4px}
+.sb-score{font-size:2rem;font-weight:800;font-family:var(--fm);line-height:1}
+.sb-detail{font-size:.68rem;color:var(--muted);margin-top:3px;font-family:var(--fm)}
+.sb-vs{text-align:center;font-size:1.2rem;font-weight:800;color:var(--muted)}
+
+/* Live opponent feed */
+.opp-feed{width:100%;max-width:900px;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px 18px;margin-bottom:14px;display:flex;align-items:center;gap:12px;min-height:50px}
+.of-label{font-family:var(--fm);font-size:.68rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);flex-shrink:0}
+.of-typing{font-family:var(--fm);font-size:.9rem;color:var(--p2);letter-spacing:1px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.of-typing.p1side{color:var(--p1)}
+.of-status{font-family:var(--fm);font-size:.75rem;margin-left:auto;flex-shrink:0;padding:3px 10px;border-radius:999px}
+.of-status.correct{color:var(--accent3);background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.25)}
+.of-status.wrong{color:var(--err);background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2)}
+
+/* Stage & progress */
+.stage-ribbon{width:100%;max-width:900px;display:flex;gap:8px;margin-bottom:12px}
+.stab{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:var(--panel);border:1px solid var(--border);font-size:.65rem;font-weight:700;color:var(--muted);transition:all .3s}
+.stab .em{font-size:1.2rem;margin-bottom:3px}
+.stab.done{border-color:var(--accent3);color:var(--accent3)}
+.stab.active{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,.07)}
+.stab.active::after{content:'';display:block;width:100%;height:2px;background:var(--accent);margin-top:4px}
+.gprog{width:100%;max-width:900px;height:4px;background:var(--panel);border-radius:999px;margin-bottom:14px;overflow:hidden}
+.gprog-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px;transition:width .6s ease}
+
+/* Stats row */
+.stats-row{width:100%;max-width:900px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.sc{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center}
+.sv{font-size:1.7rem;font-weight:800;background:linear-gradient(135deg,var(--accent),#0090ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1}
+.sl{font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-top:5px}
+
+/* Streak */
+.streak-wrap{width:100%;max-width:900px;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;gap:12px}
+.slabel{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:2px;flex-shrink:0}
+.sdots{display:flex;gap:5px;flex:1}
+.sd{flex:1;height:7px;border-radius:999px;background:var(--border);transition:background .4s}
+.sd.hit{background:linear-gradient(90deg,var(--accent3),var(--accent))}
+.scount{font-size:1.3rem;font-weight:800;font-family:var(--fm);color:var(--accent3);flex-shrink:0}
+
+/* Main card */
+.main-card{width:100%;max-width:900px;background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:28px;margin-bottom:14px;position:relative;overflow:hidden}
+.main-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5}
+
+/* Mode pills */
+.mode-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.mpill{padding:5px 12px;border-radius:999px;font-size:.7rem;font-weight:700;border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;transition:all .2s}
+.mpill.on{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,.08)}
+
+/* Timer */
+.timer-row{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.tsw{position:relative;width:58px;height:58px;flex-shrink:0}
+.tsvg{width:58px;height:58px;transform:rotate(-90deg)}
+.ttrack{fill:none;stroke:var(--panel);stroke-width:5}
+.tarc{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .9s linear,stroke .5s}
+.tnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--fm);font-size:1rem;font-weight:500}
+.att-row{display:flex;gap:7px;align-items:center;margin-left:auto}
+.adot{width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 7px var(--accent);transition:all .3s}
+.adot.used{background:var(--panel);box-shadow:none;border:1px solid var(--border)}
+
+/* Word slots */
+.word-wrap{text-align:center;padding:22px 0 18px}
+.wprompt{font-size:.72rem;font-family:var(--fm);color:var(--muted);text-transform:uppercase;letter-spacing:3px;margin-bottom:16px}
+.wslots{display:flex;justify-content:center;flex-wrap:wrap;gap:5px 4px;min-height:56px;align-items:flex-end;padding:0 8px}
+.ws{display:inline-flex;align-items:flex-end;justify-content:center;width:22px;height:38px;border-bottom:2.5px solid var(--muted);font-family:var(--fm);font-size:.9rem;font-weight:500;color:transparent;transition:all .3s;flex-shrink:0}
+.ws.space{border-bottom:none;width:14px}
+.ws.rev{color:var(--accent3);border-color:var(--accent3);font-size:1.1rem}
+.ws.hfirst{color:var(--warn);border-color:var(--warn);font-size:1.1rem}
+.wlen{font-size:.68rem;font-family:var(--fm);color:var(--muted);margin-top:10px;letter-spacing:1px}
+
+/* Controls */
+.ctrl-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.btn{display:flex;align-items:center;gap:6px;padding:10px 16px;border:none;border-radius:12px;font-family:var(--fh);font-size:.8rem;font-weight:700;cursor:pointer;transition:all .2s}
+.btn-p{background:linear-gradient(135deg,var(--accent),#0090ff);color:#000;box-shadow:0 0 20px rgba(0,229,255,.22)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 0 32px rgba(0,229,255,.4)}
+.btn-g{background:var(--panel);color:var(--text);border:1px solid var(--border)}
+.btn-g:hover{border-color:var(--accent);color:var(--accent)}
+.btn-w{background:rgba(245,158,11,.13);color:var(--warn);border:1px solid rgba(245,158,11,.3)}
+.btn-w:hover{background:rgba(245,158,11,.23)}
+
+.hint-box{display:none;padding:12px 16px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:12px;margin-bottom:14px;font-family:var(--fm);font-size:.82rem;color:var(--warn)}
+.hint-box.show{display:block;animation:fadeIn .2s ease}
+
+.spell-input{width:100%;padding:16px 18px;font-family:var(--fm);font-size:1rem;font-weight:500;background:var(--panel);border:1.5px solid var(--border);border-radius:14px;color:var(--text);outline:none;transition:border-color .2s,box-shadow .2s;letter-spacing:1px;margin-bottom:10px}
+.spell-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,255,.1)}
+.spell-input.correct{border-color:var(--accent3);box-shadow:0 0 0 3px rgba(16,185,129,.14)}
+.spell-input.wrong{border-color:var(--err);box-shadow:0 0 0 3px rgba(239,68,68,.14);animation:shake .4s ease}
+.cfb{display:flex;flex-wrap:wrap;gap:2px;min-height:26px;padding:0 2px;margin-bottom:14px}
+.cf{font-family:var(--fm);font-size:.9rem;padding:2px 4px;border-radius:5px}
+.cf.ok{color:var(--accent3);background:rgba(16,185,129,.1)}
+.cf.bad{color:var(--err);background:rgba(239,68,68,.1)}
+.cf.miss{color:var(--warn);background:rgba(245,158,11,.1)}
+.sub-row{display:flex;gap:8px}
+.btn-sub{flex:1;justify-content:center;font-size:.95rem;padding:14px;border-radius:14px}
+
+/* Taxonomy */
+.tax-panel{width:100%;max-width:900px;background:var(--panel);border:1px solid rgba(0,229,255,.2);border-radius:16px;padding:14px 18px;margin-bottom:14px;display:none}
+.tax-panel.vis{display:block;animation:slideIn .3s ease}
+.tax-t{font-size:.68rem;font-family:var(--fm);color:var(--accent);text-transform:uppercase;letter-spacing:3px;margin-bottom:8px}
+.tax-tags{display:flex;flex-wrap:wrap;gap:7px}
+.ttag{padding:4px 11px;border-radius:999px;background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.14);font-size:.75rem;font-family:var(--fm);color:var(--text)}
+
+/* History */
+.hist-panel{width:100%;max-width:900px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:18px;margin-bottom:14px}
+.hist-t{font-size:.68rem;font-family:var(--fm);color:var(--muted);text-transform:uppercase;letter-spacing:3px;margin-bottom:10px}
+.hist-list{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto}
+.hi{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:var(--panel);font-family:var(--fm);font-size:.78rem}
+.hi-w{flex:1}.hi-r{font-weight:600}.ok{color:var(--accent3)}.bad{color:var(--err)}.sk{color:var(--warn)}
+.hi-t{color:var(--muted);margin-left:auto}
+
+/* Victory */
+.vic-overlay{display:none;position:fixed;inset:0;z-index:100;background:rgba(4,7,15,.93);align-items:center;justify-content:center;flex-direction:column}
+.vic-overlay.show{display:flex;animation:fadeIn .4s ease}
+.vic-box{background:var(--surface);border:1px solid var(--accent);border-radius:26px;padding:38px 46px;text-align:center;box-shadow:0 0 80px rgba(0,229,255,.18);max-width:520px;width:90%}
+.vic-em{font-size:4rem;display:block;margin-bottom:12px}
+.vic-title{font-size:2.1rem;font-weight:800;margin-bottom:8px}
+.vic-sub{color:var(--muted);margin-bottom:22px;font-size:.9rem}
+.vic-scores{display:flex;gap:14px;justify-content:center;margin-bottom:22px;flex-wrap:wrap}
+.vsc{flex:1;min-width:130px;max-width:190px;padding:16px;border-radius:16px;border:2px solid var(--border)}
+.vsc.win{border-color:var(--warn);background:rgba(245,158,11,.06)}
+.vsn{font-weight:800;margin-bottom:4px}
+.vss{font-size:2.3rem;font-weight:800;font-family:var(--fm)}
+.vsb{font-size:.72rem;color:var(--muted);margin-top:3px}
+.confetti-canvas{position:fixed;inset:0;pointer-events:none;z-index:99}
+
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.listening{animation:plisten 1.2s ease infinite}
+@keyframes plisten{0%,100%{box-shadow:0 0 20px rgba(0,229,255,.22)}50%{box-shadow:0 0 50px rgba(0,229,255,.55)}}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+@media(max-width:640px){.stats-row{grid-template-columns:repeat(2,1fr)}.stage-ribbon,.streak-wrap{display:none}.scoreboard{grid-template-columns:1fr auto 1fr}}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="glow glow1"></div>
+<div class="glow glow2"></div>
+<canvas class="confetti-canvas" id="confettiCanvas"></canvas>
+
+<div class="shell">
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🧫</div>
+      <div>
+        <div class="logo-text">Microbe<span>Speller</span></div>
+        <div style="font-size:.62rem;color:var(--muted);font-family:var(--fm)">MULTIPLAYER PRO</div>
+      </div>
+    </div>
+    <div class="hbadges">
+      <span class="badge" id="connBadge">Offline</span>
+      <span class="badge" id="modeBadge">Lobby</span>
+      <span class="badge btn" onclick="goLobby()">↩ Lobby</span>
+    </div>
+  </header>
+
+  <!-- SCREEN: MODE SELECT -->
+  <div class="screen" id="screenMode">
+    <div class="lobby-title">🧫 Microbe Speller</div>
+    <div class="lobby-sub">Master microbiology nomenclature — solo or live multiplayer across any distance</div>
+    <div class="lobby-cards">
+      <div class="lcard" onclick="goScreen('screenSolo')">
+        <div class="icon">🧬</div>
+        <div class="ltitle">Single Player</div>
+        <div class="ldesc">Progress through 4 stages solo. Earn points, build streaks, unlock harder organisms.</div>
+      </div>
+      <div class="lcard" onclick="goScreen('screenMulti')">
+        <div class="icon">🌍</div>
+        <div class="ltitle">Online 2-Player</div>
+        <div class="ldesc">Challenge a friend in real-time on separate devices, anywhere in the world.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN: SOLO SETUP -->
+  <div class="screen hidden" id="screenSolo">
+    <div class="lobby-title" style="font-size:1.8rem;margin-bottom:24px">Solo Setup</div>
+    <div class="form-group">
+      <label class="form-label p1c">Your Name</label>
+      <input class="form-input" id="soloName" value="Player 1" maxlength="16"/>
+    </div>
+    <button class="big-btn" onclick="startSolo()">Start Game →</button>
+    <button class="sec-btn" onclick="goScreen('screenMode')">← Back</button>
+  </div>
+
+  <!-- SCREEN: MULTI LOBBY -->
+  <div class="screen hidden" id="screenMulti">
+    <div class="lobby-title" style="font-size:1.8rem;margin-bottom:6px">Online Multiplayer</div>
+    <div class="lobby-sub" style="margin-bottom:24px">Connect with a friend on any device, anywhere</div>
+
+    <div class="form-group">
+      <label class="form-label p1c">Your Name</label>
+      <input class="form-input" id="multiName" value="Player 1" maxlength="16"/>
+    </div>
+
+    <div id="multiStatus"></div>
+
+    <div id="createSection">
+      <button class="big-btn" onclick="createRoom()">Create Room</button>
+      <div style="text-align:center;color:var(--muted);font-size:.8rem;margin:10px 0">— or —</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Room Code (to join a friend)</label>
+      <input class="form-input mono" id="joinCode" placeholder="ENTER CODE" maxlength="6" oninput="this.value=this.value.toUpperCase()"/>
+    </div>
+    <button class="big-btn" onclick="joinRoom()" id="joinBtn">Join Room</button>
+
+    <div id="roomCodeDisplay" style="display:none">
+      <div class="room-code-box">
+        <div class="rc-label">Share this code with your opponent</div>
+        <div class="rc-code" id="rcCode">——</div>
+        <div class="rc-copy" onclick="copyRoomCode()">📋 Tap to copy</div>
+      </div>
+      <div style="text-align:center;color:var(--muted);font-family:var(--fm);font-size:.82rem">
+        Waiting for opponent<span class="waiting-dots"></span>
+      </div>
+    </div>
+
+    <div style="margin-top:14px"></div>
+    <button class="sec-btn" onclick="goScreen('screenMode')">← Back</button>
+  </div>
+
+  <!-- GAME AREA -->
+  <div id="gameArea">
+    <div class="scoreboard" id="scoreboard" style="display:none">
+      <div class="sb-card" id="sbMe">
+        <div class="sb-name p1c" id="sbMeName">Me</div>
+        <div class="sb-score" style="color:var(--p1)" id="sbMeScore">0</div>
+        <div class="sb-detail" id="sbMeDetail">0 correct</div>
+      </div>
+      <div class="sb-vs">VS</div>
+      <div class="sb-card" id="sbOpp">
+        <div class="sb-name p2c" id="sbOppName">Opponent</div>
+        <div class="sb-score" style="color:var(--p2)" id="sbOppScore">0</div>
+        <div class="sb-detail" id="sbOppDetail">waiting…</div>
+      </div>
+    </div>
+
+    <div class="opp-feed" id="oppFeed" style="display:none">
+      <span class="of-label" id="ofLabel">Opponent:</span>
+      <span class="of-typing" id="ofTyping">waiting…</span>
+      <span class="of-status" id="ofStatus" style="display:none"></span>
+    </div>
+
+    <div class="stats-row" id="statsRow">
+      <div class="sc"><div class="sv" id="sScore">0</div><div class="sl">Score</div></div>
+      <div class="sc"><div class="sv" id="sAcc">—</div><div class="sl">Accuracy</div></div>
+      <div class="sc"><div class="sv" id="sBest">0</div><div class="sl">Best Streak</div></div>
+      <div class="sc"><div class="sv" id="sWords">0</div><div class="sl">Attempts</div></div>
+    </div>
+
+    <div class="streak-wrap" id="streakWrap">
+      <div class="slabel">Streak</div>
+      <div class="sdots" id="sdots"></div>
+      <div class="scount" id="scount">0</div>
+    </div>
+
+    <div class="stage-ribbon" id="stageRibbon"></div>
+    <div class="gprog"><div class="gprog-bar" id="gprogBar"></div></div>
+
+    <div class="main-card">
+      <div class="mode-row">
+        <span class="mpill" id="mTimed"    onclick="toggleMode('timed')">⚡ Timed</span>
+        <span class="mpill" id="mHidden"   onclick="toggleMode('hidden')">🔡 Show 1st Letter</span>
+        <span class="mpill" id="mAudio"    onclick="toggleMode('audio')">🎧 Audio Only</span>
+        <span class="mpill" id="mPractice" onclick="toggleMode('practice')">♾ Practice</span>
+      </div>
+
+      <div class="timer-row">
+        <div class="tsw">
+          <svg class="tsvg" viewBox="0 0 58 58">
+            <circle class="ttrack" cx="29" cy="29" r="25"/>
+            <circle class="tarc" id="tarc" cx="29" cy="29" r="25" stroke-dasharray="157.1" stroke-dashoffset="0"/>
+          </svg>
+          <div class="tnum" id="tnum">—</div>
+        </div>
+        <div>
+          <div style="font-size:.7rem;color:var(--muted);font-family:var(--fm)">TIME REMAINING</div>
+          <div style="font-size:.78rem;color:var(--muted)" id="tlabel">Enable Timed Mode</div>
+        </div>
+        <div class="att-row" id="attRow"></div>
+      </div>
+
+      <div class="word-wrap">
+        <div class="wprompt" id="wprompt">Spell the organism</div>
+        <div class="wslots" id="wslots"></div>
+        <div class="wlen" id="wlen"></div>
+      </div>
+
+      <div class="ctrl-row">
+        <button class="btn btn-p" id="speakBtn" onclick="speakWord()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          Pronounce
+        </button>
+        <button class="btn btn-g" onclick="showHint()">💡 Hint</button>
+        <button class="btn btn-g" onclick="showTaxonomy()">🔬 Info</button>
+        <button class="btn btn-g" onclick="shuffleWord()">🔀 Shuffle</button>
+      </div>
+
+      <div class="hint-box" id="hintBox"></div>
+
+      <input class="spell-input" id="spellInput"
+        placeholder="Type the organism name…"
+        autocomplete="off" autocorrect="off" spellcheck="false"
+        oninput="onInputChange()" onkeydown="if(event.key==='Enter')submitAnswer()"/>
+
+      <div class="cfb" id="cfb"></div>
+
+      <div class="sub-row">
+        <button class="btn btn-p btn-sub" onclick="submitAnswer()">✓ Submit</button>
+        <button class="btn btn-w" onclick="skipWord()">Skip</button>
+        <button class="btn btn-g" onclick="goLobby()">↩</button>
+      </div>
+    </div>
+
+    <div class="tax-panel" id="taxPanel">
+      <div class="tax-t">Organism Info</div>
+      <div class="tax-tags" id="taxTags"></div>
+    </div>
+
+    <div class="hist-panel">
+      <div class="hist-t">Recent History</div>
+      <div class="hist-list" id="histList"><div style="color:var(--muted);font-size:.78rem;font-family:var(--fm)">No attempts yet…</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Victory -->
+<div class="vic-overlay" id="vicOverlay">
+  <div class="vic-box">
+    <span class="vic-em" id="vicEm">🏆</span>
+    <div class="vic-title" id="vicTitle">Game Over!</div>
+    <div class="vic-sub" id="vicSub"></div>
+    <div class="vic-scores" id="vicScores"></div>
+    <button class="big-btn" onclick="goLobby()">Play Again</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     FIREBASE SDK (ES Module)
+═══════════════════════════════════════════════ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, update, onValue, off, remove, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAZ43ehBk41Jcdwh4VGBTj4Dljme1xJIJY",
+  authDomain: "micro-web-1c087.firebaseapp.com",
+  projectId: "micro-web-1c087",
+  storageBucket: "micro-web-1c087.firebasestorage.app",
+  messagingSenderId: "413793130695",
+  appId: "1:413793130695:web:f210b9b7f053f6c59dc6e2",
+  measurementId: "G-YH2049KHMN",
+  databaseURL: "https://micro-web-1c087-default-rtdb.firebaseio.com"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+// ─── expose Firebase helpers to global scope ───
+window._fb = { ref, set, get, update, onValue, off, remove, db, serverTimestamp };
+
+// Signal that Firebase is ready
+window._fbReady = true;
+document.dispatchEvent(new Event('fbReady'));
+</script>
+
+<!-- ═══════════════════════════════════════════════
+     GAME SCRIPT (classic non-module so it can use
+     globals freely; waits for fbReady event)
+═══════════════════════════════════════════════ -->
+<script>
+/* ═══════════════ ORGANISM DATABASE ═══════════════ */
+const ALL_WORDS = [
+  {w:'Escherichia coli',hint:'Common gut bacterium & genetics model organism',stage:0},
+  {w:'Staphylococcus aureus',hint:'"Golden" Gram+ cocci; causes skin & wound infections',stage:0},
+  {w:'Lactobacillus acidophilus',hint:'Probiotic in yogurt; produces lactic acid',stage:0},
+  {w:'Bacillus subtilis',hint:'Spore-forming soil rod; classic lab model organism',stage:0},
+  {w:'Streptococcus pyogenes',hint:'Chain-forming cocci; causes strep throat & scarlet fever',stage:0},
+  {w:'Salmonella enterica',hint:'Named after D.E. Salmon; major foodborne pathogen',stage:0},
+  {w:'Listeria monocytogenes',hint:'Cold-tolerant foodborne pathogen; dangerous in pregnancy',stage:0},
+  {w:'Campylobacter jejuni',hint:'Leading cause of bacterial diarrhea worldwide',stage:0},
+  {w:'Enterococcus faecalis',hint:'Normal gut flora; increasingly antibiotic-resistant',stage:0},
+  {w:'Bacillus cereus',hint:'Soil bacterium; causes food poisoning via toxins',stage:0},
+  {w:'Streptococcus pneumoniae',hint:'Diplococci; major cause of pneumonia & meningitis',stage:0},
+  {w:'Mycoplasma pneumoniae',hint:'Smallest self-replicating bacterium; no cell wall',stage:0},
+  {w:'Clostridium perfringens',hint:'Gas gangrene; major cause of food poisoning',stage:0},
+  {w:'Proteus mirabilis',hint:'Swarming motility; urinary tract infections',stage:0},
+  {w:'Serratia marcescens',hint:'Produces red pigment prodigiosin; opportunistic pathogen',stage:0},
+  {w:'Shigella sonnei',hint:'Most common shigellosis species in developed countries',stage:0},
+  {w:'Haemophilus influenzae',hint:'Despite name, causes bacterial not viral infections',stage:0},
+  {w:'Neisseria gonorrhoeae',hint:'Diplococci; sexually transmitted; causes gonorrhea',stage:0},
+  {w:'Neisseria meningitidis',hint:'Diplococcus; causes bacterial meningitis & septicemia',stage:0},
+  {w:'Vibrio parahaemolyticus',hint:'Seafood-associated gastroenteritis; marine halophile',stage:0},
+  {w:'Yersinia enterocolitica',hint:'Cold-growing; causes yersiniosis from undercooked pork',stage:0},
+  {w:'Legionella pneumophila',hint:'Intracellular; caused 1976 Legionnaires disease outbreak',stage:0},
+  {w:'Moraxella catarrhalis',hint:'Gram diplococcus; respiratory tract infections in children',stage:0},
+  {w:'Klebsiella oxytoca',hint:'Encapsulated; associated with antibiotic-related colitis',stage:0},
+  {w:'Staphylococcus epidermidis',hint:'Coagulase negative; biofilm on prosthetics; nosocomial significance',stage:0},
+  {w:'Pseudomonas aeruginosa',hint:'Blue-green pigment; opportunistic; ESKAPE priority pathogen',stage:1},
+  {w:'Helicobacter pylori',hint:'Spiral urease positive; causes peptic ulcers & gastric cancer',stage:1},
+  {w:'Clostridium botulinum',hint:'Produces most potent biological toxin known',stage:1},
+  {w:'Vibrio cholerae',hint:'Comma-shaped; causes cholera via contaminated water',stage:1},
+  {w:'Rickettsia rickettsii',hint:'Obligate intracellular; causes Rocky Mountain spotted fever',stage:1},
+  {w:'Bordetella pertussis',hint:'Causes whooping cough; cilia-destroying toxin',stage:1},
+  {w:'Chlamydia trachomatis',hint:'Obligate intracellular; most common bacterial STI',stage:1},
+  {w:'Bartonella henselae',hint:'Cat scratch disease; transmitted by cat fleas',stage:1},
+  {w:'Brucella melitensis',hint:'Goat-associated; causes undulant fever in humans',stage:1},
+  {w:'Leptospira interrogans',hint:'Weil disease; transmitted via contaminated water or rodents',stage:1},
+  {w:'Pasteurella multocida',hint:'Zoonotic; animal bites; septicemia in immunocompromised',stage:1},
+  {w:'Stenotrophomonas maltophilia',hint:'Environmental; intrinsically resistant to carbapenems',stage:1},
+  {w:'Burkholderia cepacia',hint:'Lung infections in cystic fibrosis patients; hard to treat',stage:1},
+  {w:'Citrobacter freundii',hint:'AmpC beta-lactamase producer; nosocomial infections',stage:1},
+  {w:'Enterobacter cloacae',hint:'ESKAPE pathogen; intrinsic AmpC; ICU bloodstream infections',stage:1},
+  {w:'Providencia stuartii',hint:'Catheter-associated UTIs; trimethoprim-resistant',stage:1},
+  {w:'Morganella morganii',hint:'Inducible AmpC; causes UTIs and wound infections',stage:1},
+  {w:'Aeromonas hydrophila',hint:'Aquatic Gram negative; wound infections after water exposure',stage:1},
+  {w:'Plesiomonas shigelloides',hint:'Aquatic pathogen; shares O-antigen with Shigella sonnei',stage:1},
+  {w:'Francisella tularensis',hint:'Highly infectious; causes tularemia; BSL-3 agent',stage:1},
+  {w:'Coxiella burnetii',hint:'Causes Q fever; extremely infectious; survives environment',stage:1},
+  {w:'Ehrlichia chaffeensis',hint:'Tick-borne obligate intracellular; human monocytic ehrlichiosis',stage:1},
+  {w:'Anaplasma phagocytophilum',hint:'Transmitted by Ixodes ticks; granulocytic anaplasmosis',stage:1},
+  {w:'Elizabethkingia meningoseptica',hint:'Neonatal meningitis; intrinsic resistance to many antibiotics',stage:1},
+  {w:'Chryseobacterium indologenes',hint:'Environmental Gram negative; emerging nosocomial pathogen',stage:1},
+  {w:'Acinetobacter baumannii',hint:'ESKAPE; carbapenem-resistant; nosocomial superbug',stage:2},
+  {w:'Clostridioides difficile',hint:'Formerly C. diff; spore-forming; causes pseudomembranous colitis',stage:2},
+  {w:'Mycobacterium tuberculosis',hint:'Acid-fast; slow-growing; kills 1.5 million people per year',stage:2},
+  {w:'Klebsiella pneumoniae',hint:'Hypermucoviscous; KPC carbapenemase; WHO critical priority',stage:2},
+  {w:'Enterococcus faecium',hint:'VRE pathogen; gut commensal turned nosocomial superbug',stage:2},
+  {w:'Mycobacterium leprae',hint:'Cannot be cultured in vitro; causes leprosy or Hansen disease',stage:2},
+  {w:'Mycobacterium abscessus',hint:'Rapidly growing NTM; treatment nightmare in CF patients',stage:2},
+  {w:'Nocardia asteroides',hint:'Aerobic actinomycete; lung infection in immunocompromised',stage:2},
+  {w:'Actinomyces israelii',hint:'Anaerobic; causes cervicofacial actinomycosis or lumpy jaw',stage:2},
+  {w:'Tropheryma whipplei',hint:'Causes Whipple disease; systemically infects macrophages',stage:2},
+  {w:'Fusobacterium nucleatum',hint:'Gram negative; linked to colorectal cancer; Lemierre syndrome',stage:2},
+  {w:'Bacteroides fragilis',hint:'Most common anaerobic isolate in clinical infections',stage:2},
+  {w:'Prevotella melaninogenica',hint:'Black-pigmented anaerobe; periodontal disease',stage:2},
+  {w:'Porphyromonas gingivalis',hint:'Keystone periodontal pathogen; linked to systemic diseases',stage:2},
+  {w:'Cutibacterium acnes',hint:'Formerly P. acnes; anaerobic; drives acne vulgaris',stage:2},
+  {w:'Streptococcus agalactiae',hint:'Group B strep; leading cause of neonatal sepsis',stage:2},
+  {w:'Streptococcus mutans',hint:'Primary cause of dental caries; produces lactic acid',stage:2},
+  {w:'Staphylococcus saprophyticus',hint:'Coagulase negative; second most common UTI in young women',stage:2},
+  {w:'Clostridium tetani',hint:'Drumstick spores; produces tetanospasmin neurotoxin',stage:2},
+  {w:'Corynebacterium diphtheriae',hint:'Pseudomembranous pharyngitis; exotoxin inhibits EF-2',stage:2},
+  {w:'Erysipelothrix rhusiopathiae',hint:'Zoonotic; butchers and fishermen; causes erysipeloid',stage:2},
+  {w:'Finegoldia magna',hint:'Gram positive anaerobic coccus; prosthetic joint infections',stage:2},
+  {w:'Tannerella forsythia',hint:'Red complex periodontal pathogen; associated with periodontitis',stage:2},
+  {w:'Streptococcus viridans',hint:'Alpha-hemolytic strep; subacute bacterial endocarditis',stage:2},
+  {w:'Aggregatibacter actinomycetemcomitans',hint:'HACEK group; aggressive juvenile periodontitis',stage:2},
+  {w:'Streptomyces griseus',hint:'Soil actinomycete; first producer of streptomycin',stage:3},
+  {w:'Burkholderia pseudomallei',hint:'Causes melioidosis; BSL-3; soil of tropical regions',stage:3},
+  {w:'Treponema pallidum',hint:'Corkscrew motility; cannot be cultured in vitro; syphilis',stage:3},
+  {w:'Borrelia burgdorferi',hint:'Tick-borne spirochete; causes Lyme disease',stage:3},
+  {w:'Borrelia recurrentis',hint:'Louse-borne relapsing fever; extreme antigenic variation',stage:3},
+  {w:'Orientia tsutsugamushi',hint:'Scrub typhus; Leptotrombidium mite vector; Asia-Pacific',stage:3},
+  {w:'Rickettsia prowazekii',hint:'Epidemic typhus; body louse vector; Brill-Zinsser disease',stage:3},
+  {w:'Yersinia pestis',hint:'Caused Black Death; flea-borne; still endemic in some regions',stage:3},
+  {w:'Bacillus anthracis',hint:'Endospore-forming; causes anthrax; BSL-3 select agent',stage:3},
+  {w:'Candida auris',hint:'Multidrug-resistant yeast; nosocomial outbreaks globally',stage:3},
+  {w:'Cryptococcus neoformans',hint:'Encapsulated yeast; fatal meningitis in AIDS patients',stage:3},
+  {w:'Aspergillus fumigatus',hint:'Most common mold causing invasive aspergillosis',stage:3},
+  {w:'Histoplasma capsulatum',hint:'Dimorphic fungus; Ohio River valley; bird and bat droppings',stage:3},
+  {w:'Coccidioides immitis',hint:'Dimorphic; San Joaquin valley fever; spherules in tissue',stage:3},
+  {w:'Blastomyces dermatitidis',hint:'Dimorphic; broad-based budding yeast; North American endemic',stage:3},
+  {w:'Paracoccidioides brasiliensis',hint:'Pilots wheel yeast; South American paracoccidioidomycosis',stage:3},
+  {w:'Sporothrix schenckii',hint:'Rose thorn disease; dimorphic; lymphocutaneous nodules',stage:3},
+  {w:'Pneumocystis jirovecii',hint:'Atypical fungus; pneumonia in AIDS; formerly named carinii',stage:3},
+  {w:'Mucor irregularis',hint:'Mucormycete; angioinvasive; risk in diabetic ketoacidosis',stage:3},
+  {w:'Talaromyces marneffei',hint:'Dimorphic; bamboo rat reservoir; AIDS-defining in SE Asia',stage:3},
+  {w:'Paeniclostridium sordellii',hint:'Causes rapidly fatal toxic shock; post-partum cases; rare',stage:3},
+  {w:'Microsporum canis',hint:'Dermatophyte; ringworm from cats and dogs; zoophilic',stage:3},
+  {w:'Trichophyton rubrum',hint:'Most common cause of athlete foot or tinea pedis',stage:3},
+  {w:'Rickettsia typhi',hint:'Murine typhus; rat flea vector; milder than epidemic typhus',stage:3},
+  {w:'Clostridium novyi',hint:'Gas gangrene; anaerobic; alpha toxin causes tissue necrosis',stage:3},
+];
+
+const STAGES_META = [
+  {name:'Beginner',emoji:'🌱',attempts:3},
+  {name:'Intermediate',emoji:'🔬',attempts:3},
+  {name:'Advanced',emoji:'⚗️',attempts:2},
+  {name:'Expert',emoji:'🧬',attempts:2},
+];
+
+const TAXONOMY_DB = {
+  'escherichia coli':['Phylum: Proteobacteria','Gram −','Facultative anaerobe','Gut commensal & pathogen','Peritrichous flagella','Major genetics model organism'],
+  'staphylococcus aureus':['Phylum: Firmicutes','Gram +','Catalase +','Coagulase +','MRSA strains endemic','ESKAPE pathogen'],
+  'pseudomonas aeruginosa':['Phylum: Proteobacteria','Gram −','Obligate aerobe','Pyocyanin pigment','Multi-drug resistant','ESKAPE priority pathogen'],
+  'klebsiella pneumoniae':['Phylum: Proteobacteria','Gram −','Encapsulated','KPC carbapenemase','ESBL producer','WHO critical priority'],
+  'mycobacterium tuberculosis':['Phylum: Actinobacteria','Acid-fast bacillus','Slow-growing','Strict aerobe','Intracellular pathogen','Kills 1.5M+ per year'],
+  'clostridioides difficile':['Phylum: Firmicutes','Gram +','Spore-forming','Obligate anaerobe','Toxin A & B producer','Leading nosocomial GI infection'],
+  'salmonella enterica':['Phylum: Proteobacteria','Gram −','Facultative anaerobe','Flagellated','Intracellular pathogen','>2500 serovars known'],
+  'helicobacter pylori':['Phylum: Proteobacteria','Gram −','Microaerophilic','Urease +','Causes peptic ulcers','WHO Group 1 carcinogen'],
+  'acinetobacter baumannii':['Phylum: Proteobacteria','Gram −','Non-fermenter','Carbapenem-resistant','MDR & XDR strains','ESKAPE critical priority'],
+  'yersinia pestis':['Phylum: Proteobacteria','Gram −','Bipolar staining','Flea-borne','Caused Black Death','BSL-3 select agent'],
+  'bacillus anthracis':['Phylum: Firmicutes','Gram +','Endospore-forming','Non-motile','3-component anthrax toxin','BSL-3 select agent'],
+  'candida auris':['Kingdom: Fungi','Class: Saccharomycetes','Multidrug resistant','Thermotolerant','Nosocomial outbreaks','CDC urgent threat'],
+  'treponema pallidum':['Phylum: Spirochaetes','Cannot be cultured','Microaerophilic','Corkscrew motility','Causes syphilis','Fragile outside host'],
+  'borrelia burgdorferi':['Phylum: Spirochaetes','Ixodes tick vector','Linear plasmids','Antigenic variation','Causes Lyme disease','Endemic in NE USA & Europe'],
+  'cryptococcus neoformans':['Kingdom: Fungi','Encapsulated yeast','Polysaccharide capsule','Melanin pigment','AIDS-defining infection','Fatal meningoencephalitis'],
+  'aspergillus fumigatus':['Kingdom: Fungi','Thermotolerant mold','Conidial size 2-3 μm','Angioinvasive','Most common invasive mold','Voriconazole first-line'],
+};
+
+/* ═══════════════ FIREBASE NETWORKING STATE ═══════════════ */
+let roomCode = '';
+let myRole   = ''; // 'host' or 'guest'
+let roomRef  = null;
+let myDataRef  = null;
+let oppDataRef = null;
+let gameRoomRef = null;
+let networkMode = false;
+let fbListeners = []; // track listeners for cleanup
+
+/* ═══════════════ GAME STATE ═══════════════ */
+let myName = 'Player 1', oppName = 'Opponent';
+let myScore=0,myCorrect=0,myTotal=0,myStreak=0,myBestStreak=0;
+let oppScore=0,oppCorrect=0,oppTotal=0;
+let stagePools=[], stageIdx=0, wordIdx=0, attemptsLeft=3;
+let modes={timed:false,hidden:false,audio:false,practice:false};
+let timerInt=null,timeLeft=30,startTime=null;
+const TIMER_MAX=30,ARC_LEN=157.1,STREAK_MAX=10;
+let responseTimes=[],diffLevel='Normal';
+let history=[],hintLevel=0,hintUsed=false,waitNext=false;
+
+/* ═══════════════ UTILS ═══════════════ */
+const $  = id => document.getElementById(id);
+const norm = s => s.toLowerCase().trim();
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function genCode(){
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code='';for(let i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+
+/* ═══════════════ WAIT FOR FIREBASE ═══════════════ */
+function waitFb(cb){
+  if(window._fbReady) cb();
+  else document.addEventListener('fbReady', cb, {once:true});
+}
+
+/* ═══════════════ SCREEN NAV ═══════════════ */
+function goScreen(id){
+  ['screenMode','screenSolo','screenMulti'].forEach(s=>$(s).classList.add('hidden'));
+  $(id).classList.remove('hidden');
+}
+window.goScreen = goScreen;
+
+function goLobby(){
+  stopTimer();
+  cleanupListeners();
+  networkMode=false;
+  $('gameArea').style.display='none';
+  $('vicOverlay').classList.remove('show');
+  goScreen('screenMode');
+  $('modeBadge').textContent='Lobby';
+  $('connBadge').textContent='Offline';
+  $('connBadge').className='badge';
+  $('roomCodeDisplay').style.display='none';
+  $('createSection').style.display='';
+  $('multiStatus').innerHTML='';
+  $('joinCode').value='';
+}
+window.goLobby = goLobby;
+
+/* ═══════════════ SOLO ═══════════════ */
+function startSolo(){
+  myName = $('soloName').value.trim()||'Player 1';
+  networkMode = false;
+  initGame();
+}
+window.startSolo = startSolo;
+
+/* ═══════════════ FIREBASE CLEANUP ═══════════════ */
+function cleanupListeners(){
+  const {off} = window._fb || {};
+  if(!off) return;
+  fbListeners.forEach(([r,fn])=>{ try{ off(r, 'value', fn); }catch(e){} });
+  fbListeners = [];
+  // Clean up room data if host
+  if(myRole==='host' && roomRef && window._fb){
+    try{ window._fb.remove(roomRef); }catch(e){}
+  }
+  roomRef=null; myDataRef=null; oppDataRef=null; gameRoomRef=null;
+  myRole=''; roomCode='';
+}
+
+/* ═══════════════ CREATE ROOM ═══════════════ */
+async function createRoom(){
+  waitFb(async ()=>{
+    const {ref, set, onValue, db} = window._fb;
+    myName = $('multiName').value.trim()||'Player 1';
+    roomCode = genCode();
+    setMultiStatus('connecting','Setting up room…');
+
+    gameRoomRef = ref(db, 'rooms/'+roomCode);
+    roomRef = gameRoomRef;
+    myDataRef  = ref(db, 'rooms/'+roomCode+'/host');
+    oppDataRef = ref(db, 'rooms/'+roomCode+'/guest');
+    myRole = 'host';
+
+    // Write initial room state
+    await set(gameRoomRef, {
+      host: { name: myName, score:0, correct:0, total:0, typing:'', status:'', ready:false },
+      guest: { name:'', score:0, correct:0, total:0, typing:'', status:'', ready:false },
+      state: 'waiting',
+      seed: Date.now()
+    });
+
+    $('createSection').style.display='none';
+    $('roomCodeDisplay').style.display='';
+    $('rcCode').textContent = roomCode;
+    setMultiStatus('connecting','Waiting for opponent…');
+
+    // Listen for guest joining
+    const guestRef = ref(db, 'rooms/'+roomCode+'/guest/name');
+    const fn = onValue(guestRef, snap=>{
+      const gName = snap.val();
+      if(gName && gName !== ''){
+        oppName = gName;
+        setMultiStatus('connected','Opponent joined: '+oppName+'!');
+        $('connBadge').textContent='🟢 Online';
+        $('connBadge').className='badge live';
+        // Give guest a moment to set up their listeners, then start
+        setTimeout(()=>hostStartGame(), 800);
+      }
+    });
+    fbListeners.push([guestRef, fn]);
+  });
+}
+window.createRoom = createRoom;
+
+async function hostStartGame(){
+  const {ref, set, get, onValue, db} = window._fb;
+
+  // Fetch guest name (might have updated)
+  const snap = await get(ref(db,'rooms/'+roomCode+'/guest/name'));
+  oppName = snap.val() || 'Opponent';
+
+  // Build shared word pool
+  const seed = Date.now();
+  const pool = buildSeedPool(seed);
+
+  // Write pool & seed to Firebase so guest can sync
+  await set(ref(db,'rooms/'+roomCode+'/pool'), pool);
+  await set(ref(db,'rooms/'+roomCode+'/seed'), seed);
+  await set(ref(db,'rooms/'+roomCode+'/state'), 'playing');
+
+  networkMode = true;
+  startNetworkGame(pool);
+  setupNetworkListeners();
+}
+
+/* ═══════════════ JOIN ROOM ═══════════════ */
+async function joinRoom(){
+  waitFb(async ()=>{
+    const {ref, get, set, onValue, db} = window._fb;
+    const code = $('joinCode').value.trim().toUpperCase();
+    if(code.length < 4){ setMultiStatus('error','Please enter a valid room code'); return; }
+    myName = $('multiName').value.trim()||'Player 2';
+    setMultiStatus('connecting','Looking for room '+code+'…');
+
+    const snap = await get(ref(db,'rooms/'+code));
+    if(!snap.exists()){
+      setMultiStatus('error','Room not found. Check the code and try again.');
+      return;
+    }
+
+    roomCode   = code;
+    gameRoomRef = ref(db,'rooms/'+roomCode);
+    roomRef     = gameRoomRef;
+    myDataRef   = ref(db,'rooms/'+roomCode+'/guest');
+    oppDataRef  = ref(db,'rooms/'+roomCode+'/host');
+    myRole = 'guest';
+
+    // Write guest info
+    await set(ref(db,'rooms/'+roomCode+'/guest/name'), myName);
+
+    oppName = snap.val().host?.name || 'Host';
+    setMultiStatus('connecting','Joined! Waiting for host to start…');
+    $('connBadge').textContent='🟢 Online';
+    $('connBadge').className='badge live';
+
+    // Wait for host to write pool & flip state to 'playing'
+    const stateRef = ref(db,'rooms/'+roomCode+'/state');
+    const fn = onValue(stateRef, async stateSnap=>{
+      if(stateSnap.val() === 'playing'){
+        const poolSnap = await get(ref(db,'rooms/'+roomCode+'/pool'));
+        const pool = poolSnap.val();
+        networkMode = true;
+        startNetworkGame(pool);
+        setupNetworkListeners();
+        setMultiStatus('connected','Game on!');
+      }
+    });
+    fbListeners.push([stateRef, fn]);
+  });
+}
+window.joinRoom = joinRoom;
+
+/* ═══════════════ SETUP REALTIME LISTENERS ═══════════════ */
+function setupNetworkListeners(){
+  const {onValue, ref, db} = window._fb;
+
+  // Listen to opponent's data
+  const oppRef = ref(db,'rooms/'+roomCode+'/'+(myRole==='host'?'guest':'host'));
+  const fn = onValue(oppRef, snap=>{
+    const d = snap.val();
+    if(!d) return;
+    if(d.name) oppName = d.name;
+    oppScore   = d.score   || 0;
+    oppCorrect = d.correct || 0;
+    oppTotal   = d.total   || 0;
+    // Typing feed
+    if(d.typing !== undefined){
+      $('ofTyping').textContent = d.typing || '…';
+    }
+    // Result badge
+    if(d.status){
+      const st = $('ofStatus');
+      st.style.display='';
+      st.textContent = d.status==='correct'?'✓ Correct!':'✗ Wrong';
+      st.className='of-status '+(d.status==='correct'?'correct':'wrong');
+      setTimeout(()=>{ st.style.display='none'; $('ofTyping').textContent='…'; },2000);
+    }
+    // Victory
+    if(d.finished) finaliseVictory();
+    updateScoreboard();
+  });
+  fbListeners.push([oppRef, fn]);
+}
+
+/* ═══════════════ PUSH MY STATE TO FIREBASE ═══════════════ */
+function pushMyState(extra={}){
+  if(!networkMode || !myDataRef || !window._fb) return;
+  const {update} = window._fb;
+  const role = myRole==='host'?'host':'guest';
+  const {ref, db} = window._fb;
+  try{
+    update(ref(db,'rooms/'+roomCode+'/'+role), {
+      name: myName,
+      score: myScore,
+      correct: myCorrect,
+      total: myTotal,
+      ...extra
+    });
+  }catch(e){}
+}
+
+function pushTyping(text){
+  if(!networkMode || !window._fb) return;
+  const {update, ref, db} = window._fb;
+  const role = myRole==='host'?'host':'guest';
+  try{ update(ref(db,'rooms/'+roomCode+'/'+role), {typing: text, status:''}); }catch(e){}
+}
+
+function pushResult(isCorrect){
+  if(!networkMode || !window._fb) return;
+  const {update, ref, db} = window._fb;
+  const role = myRole==='host'?'host':'guest';
+  try{
+    update(ref(db,'rooms/'+roomCode+'/'+role), {
+      score: myScore, correct: myCorrect, total: myTotal,
+      status: isCorrect?'correct':'wrong', typing:''
+    });
+    // Clear status after 2s
+    setTimeout(()=>{
+      try{ update(ref(db,'rooms/'+roomCode+'/'+role), {status:''}); }catch(e){}
+    }, 2500);
+  }catch(e){}
+}
+
+function pushVictory(){
+  if(!networkMode || !window._fb) return;
+  const {update, ref, db} = window._fb;
+  const role = myRole==='host'?'host':'guest';
+  try{ update(ref(db,'rooms/'+roomCode+'/'+role), {finished:true,score:myScore,correct:myCorrect,total:myTotal}); }catch(e){}
+}
+
+/* ═══════════════ COPY ROOM CODE ═══════════════ */
+function copyRoomCode(){
+  navigator.clipboard.writeText(roomCode).then(()=>flash('Room code copied!','ok'));
+}
+window.copyRoomCode = copyRoomCode;
+
+/* ═══════════════ BUILD SEEDED POOL ═══════════════ */
+function buildSeedPool(seed){
+  function seededShuffle(arr,s){
+    const a=[...arr];let st=s;
+    function rng(){st=(st*1664525+1013904223)&0xffffffff;return(st>>>0)/4294967296;}
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    return a;
+  }
+  return STAGES_META.map((_,i)=>seededShuffle(ALL_WORDS.filter(w=>w.stage===i), seed+i));
+}
+
+/* ═══════════════ INIT / START GAME ═══════════════ */
+function initGame(){
+  stagePools = STAGES_META.map((_,i)=>shuffle(ALL_WORDS.filter(w=>w.stage===i)));
+  resetGameState();
+  showGameArea(false);
+  loadWord();
+}
+
+function startNetworkGame(pool){
+  stagePools = pool;
+  resetGameState();
+  showGameArea(true);
+  updateScoreboard();
+  loadWord();
+}
+
+function resetGameState(){
+  stageIdx=0;wordIdx=0;
+  myScore=0;myCorrect=0;myTotal=0;myStreak=0;myBestStreak=0;
+  oppScore=0;oppCorrect=0;oppTotal=0;
+  history=[];responseTimes=[];diffLevel='Normal';
+  hintLevel=0;hintUsed=false;waitNext=false;
+  modes={timed:false,hidden:false,audio:false,practice:false};
+  ['mTimed','mHidden','mAudio','mPractice'].forEach(id=>$(id).classList.remove('on'));
+  $('modeBadge').textContent='Classic';
+  stopTimer();$('tnum').textContent='—';$('tlabel').textContent='Enable Timed Mode';
+}
+
+function showGameArea(is2P){
+  ['screenMode','screenSolo','screenMulti'].forEach(s=>$(s).classList.add('hidden'));
+  $('gameArea').style.display='flex';
+  $('scoreboard').style.display   = is2P?'grid':'none';
+  $('oppFeed').style.display      = is2P?'flex':'none';
+  $('statsRow').style.display     = is2P?'none':'grid';
+  $('streakWrap').style.display   = is2P?'none':'flex';
+  if(is2P){
+    $('sbMeName').textContent  = myName;
+    $('sbOppName').textContent = oppName||'Opponent';
+    $('ofLabel').textContent   = (oppName||'Opponent')+':';
+    $('sbMe').classList.add('you');
+  }
+}
+
+/* ═══════════════ WORD RENDERING ═══════════════ */
+function cwObj(){return stagePools[stageIdx][wordIdx];}
+
+function renderSlots(revealAll=false){
+  const c=$('wslots');c.innerHTML='';
+  const word=cwObj().w;
+  const showFirst=modes.hidden&&!modes.audio;
+  word.split('').forEach((ch,i)=>{
+    const s=document.createElement('span');
+    if(ch===' ')s.className='ws space';
+    else if(revealAll){s.className='ws rev';s.textContent=ch;}
+    else if(showFirst&&i===0){s.className='ws hfirst';s.textContent=ch;}
+    else s.className='ws';
+    c.appendChild(s);
+  });
+  const noSp=word.replace(/ /g,''),wc=word.split(' ').length;
+  $('wlen').textContent=`${wc} word${wc>1?'s':''} · ${noSp.length} letters`;
+}
+
+/* ═══════════════ UI HELPERS ═══════════════ */
+function buildRibbon(){
+  const r=$('stageRibbon');r.innerHTML='';
+  STAGES_META.forEach((s,i)=>{
+    const d=document.createElement('div');
+    d.className='stab'+(i<stageIdx?' done':i===stageIdx?' active':'');
+    d.innerHTML=`<div class="em">${s.emoji}</div><div>${s.name}</div>`;
+    r.appendChild(d);
+  });
+}
+function buildAttempts(){
+  const maxA=STAGES_META[stageIdx].attempts,r=$('attRow');r.innerHTML='';
+  for(let i=0;i<maxA;i++){const d=document.createElement('div');d.className='adot'+(i>=attemptsLeft?' used':'');r.appendChild(d);}
+}
+function buildStreak(){
+  const sd=$('sdots');sd.innerHTML='';
+  for(let i=0;i<STREAK_MAX;i++){const d=document.createElement('div');d.className='sd'+(i<myStreak?' hit':'');sd.appendChild(d);}
+  $('scount').textContent=myStreak+(myStreak>=3?'🔥':'');
+}
+
+/* ═══════════════ TIMER ═══════════════ */
+function updateArc(){
+  const pct=timeLeft/TIMER_MAX;
+  $('tarc').style.strokeDashoffset=ARC_LEN*(1-pct);
+  $('tarc').style.stroke=pct>.5?'var(--accent)':pct>.25?'var(--warn)':'var(--err)';
+  $('tnum').textContent=timeLeft;
+}
+function startTimer(){
+  stopTimer();timeLeft=TIMER_MAX;startTime=Date.now();updateArc();
+  $('tlabel').textContent='Time Remaining';
+  timerInt=setInterval(()=>{timeLeft--;updateArc();if(timeLeft<=0){stopTimer();flash('⏱ Time up!','warn');nextWord('timeout');}},1000);
+}
+function stopTimer(){clearInterval(timerInt);timerInt=null;}
+
+/* ═══════════════ MODES ═══════════════ */
+function toggleMode(m){
+  modes[m]=!modes[m];
+  const cap=m.charAt(0).toUpperCase()+m.slice(1);
+  $('m'+cap).classList.toggle('on',modes[m]);
+  if(m==='timed'){
+    if(modes.timed){startTimer();$('modeBadge').textContent='Timed';}
+    else{stopTimer();$('tnum').textContent='—';$('tlabel').textContent='Enable Timed Mode';$('modeBadge').textContent='Classic';}
+  }
+  if(m==='hidden'||m==='audio') renderSlots();
+  if(m==='audio'&&modes.audio) speakWord();
+}
+window.toggleMode = toggleMode;
+
+/* ═══════════════ SPEECH ═══════════════ */
+function speakWord(){
+  if(!('speechSynthesis' in window)) return flash('Speech not supported','err');
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(cwObj().w);u.rate=0.78;
+  $('speakBtn').classList.add('listening');
+  u.onend=()=>$('speakBtn').classList.remove('listening');
+  speechSynthesis.speak(u);
+}
+window.speakWord = speakWord;
+
+/* ═══════════════ HINT ═══════════════ */
+function showHint(){
+  const h=$('hintBox');hintLevel++;
+  const wo=cwObj();let msg='';
+  if(hintLevel===1) msg=`💡 ${wo.w.split(' ').length} word(s) · ${wo.w.replace(/ /g,'').length} letters`;
+  else if(hintLevel===2) msg=`💡 Genus starts: "${wo.w.slice(0,4)}…"`;
+  else if(hintLevel===3){msg=`💡 ${wo.hint}`;hintUsed=true;myScore=Math.max(0,myScore-2);}
+  else msg=`💡 First word: "${wo.w.split(' ')[0]}"`;
+  h.textContent=msg;h.classList.add('show');
+}
+window.showHint = showHint;
+
+/* ═══════════════ TAXONOMY ═══════════════ */
+function showTaxonomy(){
+  const panel=$('taxPanel'),key=norm(cwObj().w),data=TAXONOMY_DB[key];
+  if(!data){flash('No taxonomy data for this organism yet','warn');return;}
+  $('taxTags').innerHTML=data.map(t=>`<span class="ttag">${t}</span>`).join('');
+  panel.classList.toggle('vis');
+}
+window.showTaxonomy = showTaxonomy;
+
+function showTaxAuto(){
+  const key=norm(cwObj().w),data=TAXONOMY_DB[key];
+  if(!data) return;
+  $('taxTags').innerHTML=data.map(t=>`<span class="ttag">${t}</span>`).join('');
+  $('taxPanel').classList.add('vis');
+}
+
+/* ═══════════════ INPUT / CHAR FEEDBACK ═══════════════ */
+function onInputChange(){
+  const guess=$('spellInput').value,target=cwObj().w,fb=$('cfb');
+  if(networkMode) pushTyping(guess);
+  if(!guess){fb.innerHTML='';return;}
+  let html='';
+  for(let i=0;i<Math.max(guess.length,target.length);i++){
+    const gc=guess[i]||'',tc=target[i]||'';
+    if(!gc) html+=`<span class="cf miss">_</span>`;
+    else if(gc.toLowerCase()===tc.toLowerCase()) html+=`<span class="cf ok">${gc}</span>`;
+    else html+=`<span class="cf bad">${gc}</span>`;
+  }
+  fb.innerHTML=html;
+}
+window.onInputChange = onInputChange;
+
+/* ═══════════════ SUBMIT ═══════════════ */
+function submitAnswer(){
+  if(waitNext) return;
+  const guess=$('spellInput').value.trim();if(!guess) return;
+  const rt=startTime?Math.round((Date.now()-startTime)/1000):null;
+  myTotal++;
+
+  if(norm(guess)===norm(cwObj().w)){
+    myCorrect++;myStreak++;myBestStreak=Math.max(myStreak,myBestStreak);
+    const sp=modes.timed?Math.max(1,Math.ceil(timeLeft/3)):5;
+    myScore+=sp+(hintUsed?0:2);
+    $('spellInput').classList.add('correct');
+    setTimeout(()=>$('spellInput').classList.remove('correct'),700);
+    if(rt) updateDiff(rt);
+    renderSlots(true);
+    addHist(cwObj().w,'correct',rt);
+    showTaxAuto();
+    if(networkMode) pushResult(true);
+    waitNext=true;
+    setTimeout(()=>{waitNext=false;nextWord('correct');},1000);
+  } else {
+    attemptsLeft--;myStreak=0;
+    $('spellInput').classList.add('wrong');
+    setTimeout(()=>$('spellInput').classList.remove('wrong'),500);
+    flash('Incorrect ✗','err');
+    buildAttempts();
+    if(!networkMode) buildStreak();
+    if(networkMode) pushResult(false);
+    if(attemptsLeft<=0){
+      renderSlots(true);addHist(cwObj().w,'failed',rt);
+      waitNext=true;setTimeout(()=>{waitNext=false;nextWord('failed');},1000);
+    }
+  }
+  updateStats();
+}
+window.submitAnswer = submitAnswer;
+
+function skipWord(){
+  if(waitNext) return;
+  myTotal++;myStreak=0;
+  renderSlots(true);addHist(cwObj().w,'skipped',null);
+  waitNext=true;setTimeout(()=>{waitNext=false;nextWord('skipped');},700);
+  if(!networkMode) buildStreak();
+  updateStats();
+}
+window.skipWord = skipWord;
+
+function shuffleWord(){
+  stagePools[stageIdx]=shuffle(stagePools[stageIdx]);
+  wordIdx=0;loadWord();
+}
+window.shuffleWord = shuffleWord;
+
+/* ═══════════════ NEXT WORD ═══════════════ */
+function nextWord(reason){
+  stopTimer();
+  $('hintBox').classList.remove('show');
+  $('taxPanel').classList.remove('vis');
+  $('cfb').innerHTML='';
+  hintLevel=0;hintUsed=false;
+
+  if(modes.practice){wordIdx=Math.floor(Math.random()*stagePools[stageIdx].length);loadWord();return;}
+
+  wordIdx++;
+  if(wordIdx>=stagePools[stageIdx].length){
+    if(stageIdx<STAGES_META.length-1){
+      stageIdx++;wordIdx=0;
+      flash(`Stage ${STAGES_META[stageIdx].name} unlocked! ${STAGES_META[stageIdx].emoji}`,'ok');
+    } else {
+      if(networkMode) pushVictory();
+      finaliseVictory();return;
+    }
+  }
+  attemptsLeft=STAGES_META[stageIdx].attempts;
+  loadWord();
+}
+
+/* ═══════════════ LOAD WORD ═══════════════ */
+function loadWord(){
+  $('spellInput').value='';$('cfb').innerHTML='';
+  $('hintBox').classList.remove('show');$('taxPanel').classList.remove('vis');
+  hintLevel=0;hintUsed=false;
+  attemptsLeft=STAGES_META[stageIdx].attempts;
+  startTime=modes.timed?Date.now():null;
+
+  renderSlots();buildAttempts();buildRibbon();
+  if(!networkMode) buildStreak();
+  updateStats();
+
+  if(modes.timed) startTimer();
+  if(modes.audio) speakWord();
+  if(networkMode) setTimeout(()=>speakWord(),300);
+
+  const tw=stagePools.reduce((a,s)=>a+s.length,0);
+  const dw=stagePools.slice(0,stageIdx).reduce((a,s)=>a+s.length,0)+wordIdx;
+  $('gprogBar').style.width=`${(dw/tw)*100}%`;
+
+  if(networkMode){
+    $('wprompt').textContent=`${myName} — Spell the organism`;
+    $('wprompt').style.color='var(--p1)';
+  } else {
+    $('wprompt').textContent='Spell the organism';
+    $('wprompt').style.color='';
+  }
+  $('spellInput').focus();
+}
+
+/* ═══════════════ SCOREBOARD ═══════════════ */
+function updateScoreboard(){
+  if(!networkMode) return;
+  $('sbMeScore').textContent=myScore;
+  $('sbOppScore').textContent=oppScore;
+  $('sbOppName').textContent=oppName||'Opponent';
+  const myAcc=myTotal?Math.round(myCorrect/myTotal*100):0;
+  const oppAcc=oppTotal?Math.round(oppCorrect/oppTotal*100):0;
+  $('sbMeDetail').textContent=`${myCorrect}✓ · ${myAcc}% acc`;
+  $('sbOppDetail').textContent=`${oppCorrect}✓ · ${oppAcc}% acc`;
+  $('sbMe').className='sb-card you'+(myScore>oppScore?' active-p1':'');
+  $('sbOpp').className='sb-card'+(oppScore>myScore?' active-p2':'');
+}
+
+/* ═══════════════ SOLO STATS ═══════════════ */
+function updateStats(){
+  if(networkMode){updateScoreboard();return;}
+  $('sScore').textContent=myScore;
+  $('sAcc').textContent=myTotal?Math.round(myCorrect/myTotal*100)+'%':'—';
+  $('sBest').textContent=myBestStreak;
+  $('sWords').textContent=myTotal;
+}
+
+/* ═══════════════ ADAPTIVE DIFFICULTY ═══════════════ */
+function updateDiff(rt){
+  responseTimes.push(rt);if(responseTimes.length>6) responseTimes.shift();
+  const avg=responseTimes.reduce((a,b)=>a+b,0)/responseTimes.length;
+  const acc=myTotal?myCorrect/myTotal:0;
+  if(avg<7&&acc>.82) diffLevel='Hard';
+  else if(avg>18||acc<.4) diffLevel='Easy';
+  else diffLevel='Normal';
+  if(!modes.timed) $('modeBadge').textContent=diffLevel;
+}
+
+/* ═══════════════ HISTORY ═══════════════ */
+function addHist(word,result,rt){
+  history.unshift({word,result,rt});if(history.length>30) history.pop();
+  const list=$('histList');
+  list.innerHTML=history.slice(0,14).map(h=>{
+    const cls=h.result==='correct'?'ok':h.result==='failed'?'bad':'sk';
+    const icon=h.result==='correct'?'✓':h.result==='failed'?'✗':'→';
+    return `<div class="hi"><span class="hi-r ${cls}">${icon}</span><span class="hi-w">${h.word}</span><span class="hi-t">${h.rt!=null?h.rt+'s':'—'}</span></div>`;
+  }).join('');
+}
+
+/* ═══════════════ VICTORY ═══════════════ */
+function finaliseVictory(){
+  stopTimer();
+  if(!networkMode){
+    const acc=myTotal?Math.round(myCorrect/myTotal*100):0;
+    $('vicEm').textContent='🏆';
+    $('vicTitle').textContent='All Stages Complete!';
+    $('vicSub').textContent=`Score: ${myScore} · Accuracy: ${acc}% · Best Streak: ${myBestStreak}`;
+    $('vicScores').innerHTML=`<div class="vsc win" style="border-color:var(--accent)"><div class="vsn">${myName}</div><div class="vss" style="color:var(--accent)">${myScore}</div><div class="vsb">🎉 ${acc}% accuracy</div></div>`;
+  } else {
+    const tied=myScore===oppScore,iWin=myScore>oppScore;
+    $('vicEm').textContent=tied?'🤝':iWin?'🏆':'😤';
+    $('vicTitle').textContent=tied?"It's a Tie!":iWin?`${myName} Wins!`:`${oppName} Wins!`;
+    $('vicSub').textContent=tied?'Both players scored equally!':(iWin?'You take the crown!':'Better luck next time!');
+    const myAcc=myTotal?Math.round(myCorrect/myTotal*100):0;
+    const oppAcc=oppTotal?Math.round(oppCorrect/oppTotal*100):0;
+    $('vicScores').innerHTML=`
+      <div class="vsc${iWin||tied?' win':''}" style="border-color:${iWin||tied?'var(--p1)':''}">
+        <div class="vsn" style="color:var(--p1)">${myName} (You)</div>
+        <div class="vss" style="color:var(--p1)">${myScore}</div>
+        <div class="vsb">${myCorrect}✓ · ${myAcc}% acc${iWin?' 👑':''}</div>
+      </div>
+      <div class="vsc${!iWin&&!tied?' win':''}" style="border-color:${!iWin?'var(--p2)':''}">
+        <div class="vsn" style="color:var(--p2)">${oppName}</div>
+        <div class="vss" style="color:var(--p2)">${oppScore}</div>
+        <div class="vsb">${oppCorrect}✓ · ${oppAcc}% acc${!iWin&&!tied?' 👑':''}</div>
+      </div>`;
+  }
+  $('vicOverlay').classList.add('show');
+  if(!networkMode||myScore>=oppScore) launchConfetti();
+  cleanupListeners();
+}
+
+/* ═══════════════ CONFETTI ═══════════════ */
+function launchConfetti(){
+  const cv=$('confettiCanvas'),ctx=cv.getContext('2d');
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  const ps=Array.from({length:160},()=>({x:Math.random()*cv.width,y:Math.random()*-cv.height,r:Math.random()*9+4,d:Math.random()*2+1.5,color:['#00e5ff','#7c3aed','#10b981','#f59e0b','#f472b6'][Math.floor(Math.random()*5)],angle:Math.random()*360,spin:(Math.random()-.5)*5}));
+  let fr=0;
+  (function draw(){ctx.clearRect(0,0,cv.width,cv.height);ps.forEach(p=>{ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle*Math.PI/180);ctx.fillStyle=p.color;ctx.fillRect(-p.r/2,-p.r/2,p.r,p.r*.6);ctx.restore();p.y+=p.d*3;p.angle+=p.spin;if(p.y>cv.height){p.y=-20;p.x=Math.random()*cv.width;}});if(++fr<220) requestAnimationFrame(draw);else ctx.clearRect(0,0,cv.width,cv.height);})();
+}
+
+/* ═══════════════ FLASH TOAST ═══════════════ */
+let fTO;
+function flash(msg,type='ok'){
+  clearTimeout(fTO);
+  const colors={ok:'#10b981',err:'#ef4444',warn:'#f59e0b'};
+  let t=document.querySelector('.flash-toast');
+  if(!t){t=document.createElement('div');t.className='flash-toast';t.style.cssText='position:fixed;bottom:22px;right:22px;padding:13px 18px;border-radius:12px;font-family:var(--fm);font-size:.82rem;font-weight:500;z-index:200;transition:all .25s;pointer-events:none;background:var(--surface);border:1px solid;';document.body.appendChild(t);}
+  t.textContent=msg;t.style.borderColor=colors[type]||colors.ok;t.style.color=colors[type]||colors.ok;t.style.opacity='1';t.style.transform='translateY(0)';
+  fTO=setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(8px)';},2500);
+}
+
+/* ═══════════════ MULTI STATUS ═══════════════ */
+function setMultiStatus(cls,msg){
+  $('multiStatus').innerHTML=`<div class="status-pill ${cls}"><div class="dot${cls==='connecting'?' pulse':''}"></div>${msg}</div>`;
+}
+
+/* ═══════════════ KEYBOARD SHORTCUTS ═══════════════ */
+document.addEventListener('keydown',e=>{
+  if(e.target===$('spellInput')) return;
+  if(e.key===' '){e.preventDefault();speakWord();}
+  if(e.key==='h') showHint();
+  if(e.key==='t') showTaxonomy();
+  if(e.key==='s') skipWord();
+});
+</script>
+</body>
+</html>
